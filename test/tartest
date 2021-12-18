@@ -58,6 +58,7 @@ for f in $LIST; do
   mkdir -p hello/$f
   touch     hello/$f/file
   touch     $f.file
+  chown     root:root $f.file
 done
 
 chown -R daemon:sys 2
