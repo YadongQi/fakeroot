@@ -139,13 +139,6 @@
 #define INT_SEND_STAT(a,b) SEND_STAT(a,b,_STAT_VER)
 #define INT_SEND_GET_XATTR(a,b) SEND_GET_XATTR(a,b,_STAT_VER)
 #define INT_SEND_GET_STAT(a,b) SEND_GET_STAT(a,b)
-
-/* 10.10 uses id_t in getpriority/setpriority calls, so pretend
-   id_t is used everywhere, just happens to be int on some OSes */
-#ifndef _ID_T
-#define _ID_T
-typedef int id_t;
-#endif
 #endif
 
 #include <sys/types.h>
@@ -1119,6 +1112,10 @@ int WRAP_MKNOD MKNOD_ARG(int ver UNUSED,
   if(r)
     return -1;
 
+  /* empty file type means regular file */
+  if(!(mode & S_IFMT))
+    mode |= S_IFREG;
+
   st.st_mode= mode & ~old_mask;
   st.st_rdev= XMKNOD_FRTH_ARG dev;
 
@@ -1158,6 +1155,10 @@ int WRAP_MKNODAT MKNODAT_ARG(int ver UNUSED,
 
   if(r)
     return -1;
+
+  /* empty file type means regular file */
+  if(!(mode & S_IFMT))
+    mode |= S_IFREG;
 
   st.st_mode= mode & ~old_mask;
   st.st_rdev= XMKNODAT_FIFTH_ARG dev;

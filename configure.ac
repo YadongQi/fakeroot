@@ -1,5 +1,5 @@
 dnl Process this file with autoconf to produce a configure script.
-AC_INIT([fakeroot],[1.33],[clint@debian.org],[fakeroot])
+AC_INIT([fakeroot],[1.36.2],[clint@debian.org],[fakeroot])
 AC_PREREQ([2.71])
 AC_CONFIG_MACRO_DIR([build-aux])
 LT_PREREQ(2.1a)
@@ -54,13 +54,16 @@ int main() {
 }]])],[ac_cv_use_ipc=sysv],[ac_cv_use_ipc=tcp],[ac_cv_use_ipc=cross])
 
   if test $ac_cv_use_ipc = cross; then
-    if test "$host_os" = linux-gnu; then
-      ac_cv_use_ipc=sysv
-      AC_MSG_RESULT([cross, guessing yes])
-    else
-      (set -o posix; set)
-      AC_MSG_ERROR([cross compiling, unknown result for $host_os])
-    fi
+    case "$host_os" in
+      (linux-gnu*|linux-musl*)
+        ac_cv_use_ipc=sysv
+        AC_MSG_RESULT([cross, guessing yes])
+      ;;
+      (*)
+        (set -o posix; set)
+        AC_MSG_ERROR([cross compiling, unknown result for $host_os])
+      ;;
+    esac
   elif test $ac_cv_use_ipc = "tcp"; then
     AC_MSG_RESULT([No, using TCP])
   else
@@ -111,6 +114,7 @@ AC_C_CONST
 AC_CHECK_TYPE(mode_t, int)
 AC_CHECK_TYPE(off_t, long)
 AC_CHECK_TYPE(size_t, unsigned)
+AC_CHECK_TYPE(id_t, int)
 
 AH_TEMPLATE([FAKEROOT_ATTR], [for packed])
 if test -n "$GCC";
@@ -601,7 +605,7 @@ AC_SUBST(LDPRELOADABS)
 AC_SUBST(LDEXTRAVAR)
 
 dnl Checks for library functions.
-AC_CHECK_FUNCS(strdup strstr getresuid setresuid getresgid setresgid setfsuid setfsgid fts_read fts_children)
+AC_CHECK_FUNCS(strdup strstr getresuid setresuid getresgid setresgid setfsuid setfsgid fts_read fts_children close_range)
 
 AC_CHECK_DECLS([setenv, unsetenv])
 AC_REPLACE_FUNCS([setenv])
