@@ -1349,6 +1349,68 @@ static int get_fakem(struct fake_msg *buf)
 }
 #endif /* FAKEROOT_FAKENET */
 
+#ifdef FAKEROOT_FAKE_NET
+static int daemonize(int sd)
+#else
+static int daemonize(void)
+#endif
+{
+    int pid;
+    pid = fork();
+    if (pid != 0) {
+        if (pid > 0) {
+            exit(0);
+        } else {
+            return -1;
+        }
+    }
+
+    setsid();
+    signal(SIGCHLD, SIG_IGN);
+    signal(SIGHUP, SIG_IGN);
+    chdir("/");
+
+    pid = fork();
+    if (pid != 0) {
+        if (pid > 0) {
+            return pid;
+        } else {
+            exit(-1);
+        }
+    }
+
+    umask(0);
+#ifdef FAKEROOT_FAKE_NET
+    for (int t = sysconf(_SC_OPEN_MAX); t > sd; t--)
+        close(t);
+    for (int t = sd - 1; t >= 0; t--)
+        close(t);
+#else
+    for (int t = sysconf(_SC_OPEN_MAX); t >= 0; t--)
+        close(t);
+#endif
+
+    /* Close the standard streams. */
+    close(STDIN_FILENO);
+    close(STDOUT_FILENO);
+    close(STDERR_FILENO);
+
+    int fd = open("/dev/null", O_RDWR);
+    if (fd < 0)
+        return -1;
+
+    if (fd != STDIN_FILENO) {
+        close(fd);
+        return -1;
+    }
+    if (dup2(STDIN_FILENO, STDOUT_FILENO) != STDOUT_FILENO)
+        return -1;
+    if (dup2(STDIN_FILENO, STDERR_FILENO) != STDERR_FILENO)
+        return -1;
+
+    return 0;
+}
+
 int main(int argc, char **argv){
   struct sigaction sa,sa_debug,sa_save;
   int i;
@@ -1552,39 +1614,18 @@ int main(int argc, char **argv){
   }
 
   if(!foreground){
-    /* literally copied from the linux klogd code, go to background */
-    if ((pid=fork()) == 0){
-      int fl;
-      int num_fds = getdtablesize();
-
-      fflush(stdout);
-
-#ifdef HAVE_CLOSE_RANGE
-# ifdef FAKEROOT_FAKENET
-      close_range(0, sd-1, 0);
-      close_range(sd+1, num_fds, 0);
-# else /* !FAKEROOT_FAKENET */
-      close_range(0, num_fds, 0);
-# endif
-      if (errno == ENOSYS) {
-#endif /* HAVE_CLOSE_RANGE */
-
-      /* This is the child closing its file descriptors. */
-      for (fl= 0; fl <= num_fds; ++fl)
-# ifdef FAKEROOT_FAKENET
-	if (fl != sd)
-# endif /* FAKEROOT_FAKENET */
-	  close(fl);
-
-#ifdef HAVE_CLOSE_RANGE
-     }
-#endif /* HAVE_CLOSE_RANGE */
-
-      setsid();
-    } else {
+#ifdef FAKEROOT_FAKENET
+    pid = daemonize(sd);
+#else
+    pid = daemonize();
+#endif
+    if (pid > 0) {
       printf("%li:%i\n",(long)FAKE_KEY,pid);
 
       exit(0);
+    } else if (pid < 0) {
+      fprintf(stderr, "daemonize failed ret=%d\n", pid);
+      exit(-1);
     }
   } else {
     printf("%li:%i\n",(long)FAKE_KEY,getpid());
